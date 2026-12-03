@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 (2026-12-03)
+
+- **dsh 升级后自动对齐第三方插件**（升级脚本内新增 `aligning` 阶段，位于垫片应用之后、重启之前）：
+  - 只对**确实不兼容**目标 dsh 的插件动手；已兼容的一律保持原版本，避免一次升级把整个生态拖到最新版。
+  - 两道兼容闸门：声明约束（`peerDependencies` 中的 `@deepseek-ai/dsh*` 与 `engines.dsh`）+ 导入面检查
+    （插件是否静态导入了目标 dsh 子包中已删除的 exports 子路径，如 rc.1 之后被删掉的 `dsh-subagent/internal`）。
+  - 通过 registry packument 挑选同时满足两道闸门的版本，按原 spec 风格（`^` / `~` / 精确）写回
+    `pnpm-workspace.yaml` 的 `overrides` 与 profile 的 `package.json`；安装失败自动还原文件并重装。
+  - 对齐由独立 CLI（`lib/plugin-align-cli.js`）执行，带 20 分钟超时与进程树终止；对齐失败/超时**不阻塞** dsh 主程序升级。
+  - 新增 `GET /dsh-versions/plugin-align?target=`（预览）与 `POST /dsh-versions/plugin-align`（body `{target, apply}`）；
+    `/state` 返回最近一次对齐报告；设置面板「版本管理」新增「插件对齐」卡片（预览表格 + 二次确认执行）。
+- **零依赖 semver 子集**（`lib/semver-range.js`）：`=`/`^`/`~`/比较符/通配/空格 AND/`||` OR/省略段写法；
+  无法解析时保守判不兼容，不让格式奇怪的版本号误放行。
+- **修复导入面误报**：只扫描真实的模块说明符位置（from/import()/require()/import 'x'），
+  不再把插件里作为普通常量字符串出现的 `@deepseek-ai/dsh-*/子路径` 当成导入。
+  此前这会把 `dsh-client-auto-continue@0.22.0` 误判为断裂并建议降到 `0.15.0`。
+- **修复 registry tarball URL**：无 scope 的插件包此前拼成 `/-/undefined-1.0.0.tgz`；现在按包名最后一段拼接。
+- 测试：新增 `test/semver-range.test.js`（8 例）与 `test/plugin-align.test.js`（10 例），
+  `test/ps-parse.test.js` 改用 PowerShell AST 从 stdin 解析（规避安全软件对新写 `.ps1` 的拦截）；
+  共 51 例全绿。
+
 ## 0.5.2 (2026-11-09)
 
 - **P0 升级/回滚/重启可靠性**
