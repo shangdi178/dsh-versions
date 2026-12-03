@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.6.0 (2026-12-03)
+
+- **dsh 升级后自动对齐第三方插件**（升级脚本内新增 `aligning` 阶段，位于垫片应用之后、重启之前）：
+  - 只对**确实不兼容**目标 dsh 的插件动手；已兼容的一律保持原版本，避免一次升级把整个生态拖到最新版。
+  - 两道兼容闸门：声明约束（`peerDependencies` 中的 `@deepseek-ai/dsh*` 与 `engines.dsh`）+ 导入面检查
+    （插件是否静态导入了目标 dsh 子包中已删除的 exports 子路径，如 rc.1 之后被删掉的 `dsh-subagent/internal`）。
+  - 通过 registry packument 挑选同时满足两道闸门的版本，按原 spec 风格（`^` / `~` / 精确）写回
+    `pnpm-workspace.yaml` 的 `overrides` 与 profile 的 `package.json`；安装失败自动还原文件并重装。
+  - 对齐由独立 CLI（`lib/plugin-align-cli.js`）执行，带 20 分钟超时与进程树终止；对齐失败/超时**不阻塞** dsh 主程序升级。
+  - 新增 `GET /dsh-versions/plugin-align?target=`（预览）与 `POST /dsh-versions/plugin-align`（body `{target, apply}`）；
+    `/state` 返回最近一次对齐报告；设置面板「版本管理」新增「插件对齐」卡片（预览表格 + 二次确认执行）。
+- **零依赖 semver 子集**（`lib/semver-range.js`）：`=`/`^`/`~`/比较符/通配/空格 AND/`||` OR/省略段写法；
+  无法解析时保守判不兼容，不让格式奇怪的版本号误放行。
+- **修复导入面误报**：只扫描真实的模块说明符位置（from/import()/require()/import 'x'），
+  不再把插件里作为普通常量字符串出现的 `@deepseek-ai/dsh-*/子路径` 当成导入。
+  此前这会把 `dsh-client-auto-continue@0.22.0` 误判为断裂并建议降到 `0.15.0`。
+- **修复 registry tarball URL**：无 scope 的插件包此前拼成 `/-/undefined-1.0.0.tgz`；现在按包名最后一段拼接。
+- 测试：新增 `test/semver-range.test.js`（8 例）与 `test/plugin-align.test.js`（10 例），
+  `test/ps-parse.test.js` 改用 PowerShell AST 从 stdin 解析（规避安全软件对新写 `.ps1` 的拦截）；
+  共 51 例全绿。
+
+## 0.5.2 (2026-11-09)
+
+- **P0 升级/回滚/重启可靠性**
+  - 修复重启脚本的重复语句与多余大括号（PowerShell 语法错误会直接导致“重启按钮无反应”）。
+  - PowerShell 字符串/参数转义改为按 PS 规则处理 `$`、反引号与含空格路径（不再套用 JSON 转义）。
+  - 快照恢复改为“暂存副本 + 校验 + 旧目录让开 + 整目录换入”；无法安全替换时放弃恢复并保留原安装，
+    绝不把快照直接盖到现目录上生成新旧混合版本。
+  - 升级安装改用 `Start-Process` 参数数组（去掉 cmd 批处理），超时按 PID 结束进程树，避免 npm 残留进程
+    与新升级任务并发写同一目录。
+  - 安装成功但新版本无法重新上线时，自动回滚并尝试拉起旧版本；回滚前先暂存并校验，失败时保留原目录。
+  - 停服/探活前校验监听进程确实是 dsh；端口取自实际监听端口，避免误杀占用同一端口的其他程序。
+- **P1 兼容性与易用性**
+  - 修复版本离开 0.1.2 系列后已启用的兼容垫片未自动卸载的问题；版本不适用时也不会再向新版本重新打补丁。
+  - 升级失败信息区分 `[下载失败]` / `[安装失败]` / `[启动失败]` / `[恢复失败]`。
+  - 升级/重启脚本改存插件数据目录 `<DSH_HOME>/dsh-versions/tmp`，不再依赖系统 TEMP。
+- 测试：新增重启脚本、垫片卸载、快照恢复与 PowerShell AST 语法校验；`npm test` 补跑此前遗漏的 snapshot 测试。
+
 ## 0.4.0 (2026-09-02)
 
 - **快照秒级回滚（全新）**：每次升级前自动为当前版本做**本地快照**（`~/.dsh/dsh-versions/snapshots/<版本>/`），

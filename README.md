@@ -2,11 +2,11 @@
 
 DeepSeek Harness（dsh）主程序版本管理插件：在 dsh web 的 **设置 → 版本管理**（与
 General / Plugins / Models 同级的独立分区）里，查看 dsh 主程序版本，一键检查 npm 更新，
-并支持**在线升级 dsh 主程序**（升级/降级/重装、备份回滚、升级历史、手动重启服务）。
+并支持**在线升级 dsh 主程序**（升级/降级/重装、备份回滚、升级历史、手动重启服务）以及
+**升级后自动对齐第三方插件**（把因 dsh 版本变化而断裂的插件换到兼容版本）。
 
-**只操作 dsh 主程序本身**：升级引擎走 `npm install -g @deepseek-ai/dsh@<版本>`，
-备份回滚点完整复制框架目录，失败自动恢复；纯本地、仅限本机访问，不负责其它插件的安装/更新
-（其它插件由 `dsh plugin` 管理）。
+升级引擎走 `npm install -g @deepseek-ai/dsh@<版本>`，备份回滚点完整复制框架目录，失败自动恢复；
+纯本地、仅限本机访问。插件对齐只改**确实不兼容**的插件版本，其它插件不动。
 
 ```
 设置 → 版本管理
@@ -20,6 +20,9 @@ General / Plugins / Models 同级的独立分区）里，查看 dsh 主程序版
 │ 0.1.1-rc.2    2026-08-30 …    latest [重装]      │
 │ 0.1.2-alpha.3 2026-08-29 …           [安装]      │
 │ …                                                 │
+│ 插件对齐                                          │
+│ 目标版本 [0.2.2-rc.5] [预览] [对齐]                │
+│ 升级 1 个：foo 0.1.0 → 0.1.1                     │
 │ 升级历史（2）  0.1.1-rc.2 → 0.1.2-alpha.3 失败 …  │
 └──────────────────────────────────────────────────┘
 ```
@@ -32,13 +35,20 @@ General / Plugins / Models 同级的独立分区）里，查看 dsh 主程序版
   可对任意已发布版本发起**安装 / 重装**（升级、降级均可）
 - **升级引擎**：升级前自动做**本地版本快照** + 备份框架目录 → `npm install -g`
   （npmjs → npmmirror 双源，仍失败停服重试一轮）→ 以磁盘 package.json 版本为准校验
-  → 失败 `robocopy` 恢复备份 → 停服拉起新版本生效
+  → 失败先暂存校验再恢复备份（失败也保留原目录）→ 停服拉起新版本生效；新版本启动失败会自动回滚并拉起旧版本
+- **失败可诊断**：升级状态区分 `[下载失败]` / `[安装失败]` / `[启动失败]` / `[恢复失败]`，并给出备份路径
 - **快照秒级回滚**：每次升级前自动为当前版本存本地快照（`~/.dsh/dsh-versions/snapshots/`），
   可对任意历史版本**秒级回滚**（免 npm、免网络；自动修剪保留 5 个）
 - **升级历史**：本地 `history.jsonl` 记录每次升级/回滚的 from/to/结果，可一键恢复到历史版本
+- **升级后自动对齐插件**：升级脚本在应用垫片之后、拉起新版本之前执行插件对齐。两道闸门：
+  插件声明的 dsh 版本区间（`@deepseek-ai/dsh*` peers / `engines.dsh`）与导入面（是否静态导入了
+  目标 dsh 子包已删除的 exports 子路径，如 `dsh-subagent/internal`）。只换掉真正断裂的插件，
+  从 registry 选同时满足两道闸门的候选版本，按原 spec 风格写回 `pnpm-workspace.yaml` 的
+  `overrides` 与 profile 的 `package.json` 并调用 `dsh plugin install`；安装失败自动还原。
+  对齐有 20 分钟超时，失败/超时不阻塞 dsh 主程序升级；也可在设置面板手动预览和执行
 - **手动重启**：重启 dsh web 服务（schtasks 脱离服务进程树执行，日志写入 `~/.dsh/dsh-versions/`）
 
-> 本插件专注 **dsh 主程序**的版本管理；其它插件的安装/更新由 `dsh plugin` 管理，不在本插件范围内。
+> 插件对齐只动**确实不兼容**目标 dsh 版本的插件；其它插件的安装/更新仍由 `dsh plugin` 负责。
 > 快照/回滚机制的设计思路参考了 [SuCriss/dsh-version-update](https://github.com/SuCriss/dsh-version-update)
 > （Apache-2.0），代码为本项目原创 MIT 实现，见 [STUDY.md](./STUDY.md)。
 
@@ -77,6 +87,8 @@ dsh plugin --profile web add ./dsh-versions-0.3.0.tgz
 | `GET  /dsh-versions/upgrade-status` | 当前升级任务状态（文件态，可断连恢复） |
 | `GET  /dsh-versions/history` | 本地升级历史 |
 | `GET  /dsh-versions/snapshots` | 本地版本快照清单（usable/at + 是否忙态） |
+| `GET  /dsh-versions/plugin-align?target=<v>` | 预览插件对齐计划（哪些插件需换版本 / 被阻断） |
+| `POST /dsh-versions/plugin-align` | 执行插件对齐，body `{target, apply: true}`；升级中拒绝（409） |
 | `POST /dsh-versions/upgrade` | 安装指定版本（升级/降级/重装，升级前自动快照 + 失败自动回滚），body `{target}` |
 | `POST /dsh-versions/restore` | 从快照恢复指定版本（免 npm/网络；升级中拒绝），body `{version}` |
 | `POST /dsh-versions/relaunch` | 手动重启 dsh web 服务 |
