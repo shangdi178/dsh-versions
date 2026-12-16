@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { __builders } from '../lib/index.js'
 
 const { buildUpgradeScript, buildRelaunchScript } = __builders
@@ -51,8 +52,9 @@ function assertParses(source) {
 	}
 }
 
-test('PowerShell 生成脚本通过 AST 语法解析（升级 + 重启）', { skip: process.platform !== 'win32' }, (t) => {
-	for (const [label, source] of [['升级', buildUpgradeScript(p)], ['重启', buildRelaunchScript(p)]]) {
+test('PowerShell 5.1 可解析 CLI 和桌面脚本', { skip: process.platform !== 'win32' }, (t) => {
+	const desktop = readFileSync(new URL('../lib/desktop-worker.ps1', import.meta.url), 'utf8')
+	for (const [label, source] of [['升级', buildUpgradeScript({ ...p, npmPrefix: 'C:\\with spaces' })], ['重启', buildRelaunchScript(p)], ['桌面', desktop]]) {
 		try {
 			assertParses(source)
 		} catch (error) {
