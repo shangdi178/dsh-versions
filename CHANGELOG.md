@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0 (2026-12-21)
+
+**Agent 工具接口**：把版本管理与兼容性能力开放给 dsh agent，让用户会话里的 agent 自己处理插件兼容问题。
+
+- 新增 `lib/agent-tools.js`，通过 `ctx.tools.register` 注册 6 个全局工具（`inject` 增加 `tools`）：
+  - `dsh_versions_status`：只读总览 —— 当前 dsh 版本、latest 与更新可用性、升级中状态、上次插件对齐摘要、
+    兼容性垫片状态、版本豁免（`compatibility.json`）、本地快照与升级历史条数、引擎平台支持。
+  - `dsh_versions_compat_check`：安装前兼容性预检（`@deepseek-ai/dsh-settings` 导出 vs 已装插件具名导入），
+    返回扫描数与无法加载的插件及缺失导出。
+  - `dsh_versions_align_plugins`：插件对齐，默认 `apply=false` 仅预演；显式 `apply=true` 才写回 profile 并执行
+    `dsh plugin install`（失败自动还原）；升级任务进行中拒绝执行。
+  - `dsh_versions_shims`：`list` / `apply` / `remove` 管理可逆兼容垫片（不适用版本只记为待命）。
+  - `dsh_versions_history`：升级历史（可设 `limit`）+ 本地快照列表。
+  - `dsh_versions_diagnostics`：插件 / dsh 核心 / npm 入口 / 系统 Node.js / 快照目录路径诊断。
+- 安全边界：agent 工具只暴露只读与可逆操作；升级 / 快照恢复 / 重启会重启宿主服务，仍由设置面板或 HTTP 接口
+  显式触发，避免 agent 在回合中途重启自身宿主。
+- 工具定义遵循 `ctx.tools.register` 的原始 JSON Schema 子集（与 `dsh-graded-mode` 相同的
+  `{ name, description, parameters, output: { schema, render }, execute }` 结构）；注册失败写入
+  `<DSH_HOME>/dsh-versions/agent-tools.log` 而不影响插件其它功能。
+- `dsh.plugin.json` 的 `contributes.tools` 列出 6 个工具名。
+- 测试：新增 `test/agent-tools.test.js`（6 例：结构契约、status、compat_check、align、shims、history/diagnostics），
+  共 **71 例**全绿。
+
 ## 0.7.1 (2026-12-21)
 
 界面排版与动效打磨：信息去重（详略得当）、实时升级进度条，并让设计能力在界面上直接可见。

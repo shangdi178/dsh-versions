@@ -13,7 +13,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 设置 → 版本管理
 
 ┌──────────────────────────────────────────────────────────────┐
-│ dsh-versions 0.7.1 · 配置 web · 仅限本机访问 [检查更新][重启服务]│
+│ dsh-versions 0.8.0 · 配置 web · 仅限本机访问 [检查更新][重启服务]│
 │ ┌──────────────────────────────────────────────────────────┐ │
 │ │ DSH 主程序                                  latest · …   │ │
 │ │ 0.3.0-rc.4  ● 已是最新版本                              │ │
@@ -50,6 +50,9 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
   升级中每秒轮询；更新可用性每 60 秒后台刷新并可手动强制刷新
 - **安装前兼容性检查**：跨次版本安装前比对目标版本 `@deepseek-ai/dsh-settings` 的导出与已装插件具名导入，
   标出升级后将无法加载的插件；可逆兼容垫片把被移除的旧 API 移植回框架文件，可随时启用 / 停用还原
+- **Agent 工具接口**（0.8.0）：让会话里的 agent 自己处理兼容问题 —— `dsh_versions_status` /
+  `dsh_versions_compat_check` / `dsh_versions_align_plugins` / `dsh_versions_shims` /
+  `dsh_versions_history` / `dsh_versions_diagnostics`，全部为只读或可逆操作，见下节
 
 以下操作用于 npm 全局安装版。
 
@@ -72,10 +75,27 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 > 快照/回滚机制的设计思路参考了 [SuCriss/dsh-version-update](https://github.com/SuCriss/dsh-version-update)
 > （Apache-2.0），代码为本项目原创 MIT 实现，见 [STUDY.md](./STUDY.md)。
 
+## Agent 工具接口（0.8.0）
+
+插件通过 `ctx.tools.register` 向所有 dsh agent 会话注册 6 个全局工具（`dsh_versions_*`），让用户的 agent
+在遇到插件不兼容、升级失败或垫片问题时可以自行查询与处理：
+
+| 工具 | 作用 | 写操作？ |
+| --- | --- | --- |
+| `dsh_versions_status` | 版本 / 更新可用性 / 升级状态 / 上次对齐 / 垫片 / 豁免 / 快照与历史条数 / 引擎平台支持 | 只读 |
+| `dsh_versions_compat_check` | 安装前兼容性预检：比对目标 `@deepseek-ai/dsh-settings` 导出与已装插件具名导入 | 只读 |
+| `dsh_versions_align_plugins` | 插件对齐：默认 `apply=false` 预演；`apply=true` 才写回 profile 并安装（失败还原） | 需显式 `apply=true` |
+| `dsh_versions_shims` | `list` / `apply` / `remove` 可逆兼容垫片（不适用版本只记为待命） | 可逆 |
+| `dsh_versions_history` | 升级历史（`limit` 默认 10）+ 本地快照列表 | 只读 |
+| `dsh_versions_diagnostics` | 插件 / 核心 / npm / 系统 Node.js / 快照目录诊断 | 只读 |
+
+> 安全边界：升级、快照恢复、重启会重启宿主服务，**不**放进 agent 工具，仍由设置面板或 HTTP 接口显式触发，
+> 避免 agent 在回合中途重启自身宿主。工具注册失败只写 `<DSH_HOME>/dsh-versions/agent-tools.log`，不影响其它功能。
+
 ## Windows 官方桌面版
 
 用桌面应用菜单的 **管理 dsh 命令** 注册桌面版命令。完全退出应用后，用该命令向
-`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.7.1.tgz`。
+`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.8.0.tgz`。
 已有插件时，先备份整个 Desktop profile，再在退出后使用桌面版的命令移除旧包并添加修复包。
 也可用桌面版「插件」页添加本地 tarball。安装后重开桌面版。
 
@@ -102,7 +122,7 @@ dsh plugin --profile web add ./dsh-versions
 
 # 方式三：离线 tarball
 npm pack                       # 在 dsh-versions 仓库根目录执行
-dsh plugin --profile web add ./dsh-versions-0.7.1.tgz
+dsh plugin --profile web add ./dsh-versions-0.8.0.tgz
 ```
 
 装完重启 dsh web，进 **设置 → 版本管理**。
@@ -137,7 +157,7 @@ dsh plugin --profile web add ./dsh-versions-0.7.1.tgz
 零依赖、零构建：`lib/` 即产物，直接可跑。
 
 ```sh
-npm test        # 63 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件
+npm test        # 71 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件 + agent 工具
 ```
 
 - 服务端（`lib/index.js`）：cordis 插件，`inject: ['webServer', 'loader']`，
@@ -150,6 +170,8 @@ npm test        # 63 例：版本比较 + 升级/重启脚本生成回归 + 快�
   注册与 General / Plugins / Models 同级的「版本管理」独立设置分区，
   中英双语词典经 `ctx.locale.register` 注册
 - 升级引擎产物：`~/.dsh/dsh-versions/`（状态、日志、备份、快照、历史）
+- agent 工具（`lib/agent-tools.js`）：`buildAgentTools(deps)` 生成 `dsh_versions_*` 工具定义，
+  `apply(ctx)` 里经 `ctx.tools.register` 注册；测试用假 deps 直接验证各工具输出
 
 ## 贡献者
 
