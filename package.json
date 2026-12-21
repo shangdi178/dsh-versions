@@ -19,6 +19,12 @@
     "type": "git",
     "url": "git+https://github.com/shangdi178/dsh-versions.git"
   },
+  "contributors": [
+    {
+      "name": "Aurelucien",
+      "url": "https://github.com/Aurelucien"
+    }
+  ],
   "files": [
     "lib",
     "cordis.patch.yml",
