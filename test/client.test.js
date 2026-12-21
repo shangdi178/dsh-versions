@@ -245,8 +245,21 @@ test('CompatTool：展示安装前兼容性检查说明与目标版本输入', (
 	assert.ok(input.length === 1 && input[0].props.value === '0.3.0-rc.4', '默认目标应跟随 latest')
 })
 
-test('LiveStatusCard：进行中显示实时阶段、进度条与用时，完成时显示完成状态', () => {
-	const running = mod.__components.LiveStatusCard({
+test('垫片状态映射：已生效 / 待命 / 可启用 / 不适用 / 待应用 的徽章与动作', () => {
+	const { shimState, SHIM_CHIP, SHIM_ACTION } = mod.__helpers
+	assert.equal(shimState({ applied: true, enabled: true, applicable: true }), 'applied')
+	assert.equal(shimState({ applied: false, enabled: true, applicable: false }), 'standby')
+	assert.equal(shimState({ applied: false, enabled: true, applicable: true }), 'pending')
+	assert.equal(shimState({ applied: false, enabled: false, applicable: true }), 'available')
+	assert.equal(shimState({ applied: false, enabled: false, applicable: false }), 'not-applicable')
+	assert.equal(SHIM_ACTION.standby[1], 'shimCancelStandby', '不适用且已启用 → 取消待命，而非「停用并还原」')
+	assert.equal(SHIM_CHIP.standby[1], 'shimStandby')
+	assert.equal(SHIM_ACTION.available[1], 'shimEnable')
+	assert.equal(SHIM_ACTION['not-applicable'][1], 'shimEnableStandby')
+	assert.equal(SHIM_ACTION.applied[1], 'shimDisable')
+})
+
+test('LiveStatusCard：进行中显示实时阶段、进度条与用时，完成时显示完成状态', () => {	const running = mod.__components.LiveStatusCard({
 		t,
 		status: 'installing',
 		message: '安装 dsh 0.2.2-rc.1 -> 0.3.0-rc.4（已等待 120 秒）',

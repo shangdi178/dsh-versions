@@ -13,7 +13,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 设置 → 版本管理
 
 ┌──────────────────────────────────────────────────────────────┐
-│ dsh-versions 0.8.0 · 配置 web · 仅限本机访问 [检查更新][重启服务]│
+│ dsh-versions 0.8.1 · 配置 web · 仅限本机访问 [检查更新][重启服务]│
 │ ┌──────────────────────────────────────────────────────────┐ │
 │ │ DSH 主程序                                  latest · …   │ │
 │ │ 0.3.0-rc.4  ● 已是最新版本                              │ │
@@ -95,7 +95,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 ## Windows 官方桌面版
 
 用桌面应用菜单的 **管理 dsh 命令** 注册桌面版命令。完全退出应用后，用该命令向
-`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.8.0.tgz`。
+`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.8.1.tgz`。
 已有插件时，先备份整个 Desktop profile，再在退出后使用桌面版的命令移除旧包并添加修复包。
 也可用桌面版「插件」页添加本地 tarball。安装后重开桌面版。
 
@@ -122,7 +122,7 @@ dsh plugin --profile web add ./dsh-versions
 
 # 方式三：离线 tarball
 npm pack                       # 在 dsh-versions 仓库根目录执行
-dsh plugin --profile web add ./dsh-versions-0.8.0.tgz
+dsh plugin --profile web add ./dsh-versions-0.8.1.tgz
 ```
 
 装完重启 dsh web，进 **设置 → 版本管理**。
@@ -157,7 +157,7 @@ dsh plugin --profile web add ./dsh-versions-0.8.0.tgz
 零依赖、零构建：`lib/` 即产物，直接可跑。
 
 ```sh
-npm test        # 71 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件 + agent 工具
+npm test        # 72 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件 + agent 工具
 ```
 
 - 服务端（`lib/index.js`）：cordis 插件，`inject: ['webServer', 'loader']`，
