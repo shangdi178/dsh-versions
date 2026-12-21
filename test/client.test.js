@@ -123,7 +123,7 @@ test('apply：注册中英词典与 settings.section 独立分区', () => {
 test('VersionTab 初始渲染不抛错，包含各卡片标题与能力/工具栏', () => {
 	const tree = mod.__components.VersionTab({ t })
 	const text = textOf(tree)
-	for (const key of ['framework', 'releases', 'pluginAlign', 'compatTool', 'repairQueue', 'snapshots', 'history', 'shims', 'diagnostics', 'checkUpdates', 'relaunch', 'platformFootnote', 'subtitle']) {
+	for (const key of ['framework', 'releases', 'pluginAlign', 'compatTool', 'repairQueue', 'advancedTools', 'snapshots', 'history', 'shims', 'diagnostics', 'checkUpdates', 'relaunch', 'platformFootnote', 'subtitle']) {
 		assert.ok(text.includes(zh[key]), `初始渲染应包含「${zh[key]}」`)
 	}
 })

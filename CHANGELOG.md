@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.1 (2026-12-21)
+
+兼容修复队列改为**自动触发**，界面只展示必要入口（其余收进「高级工具」）。
+
+- **自动触发（`autoRepairTasksFromAlignReport` + `autoEnqueueRepairs`）**
+  - 升级脚本或 `POST /plugin-align`（`apply=true`）/ `dsh_versions_align_plugins`（`apply=true`）产出对齐报告后：
+    若 `ok=false` 自动入队 `align` 重试（10 分钟内已有失败的 align 任务时不重复入队）；
+    若已执行但仍有 `blocked`/`unknown` 插件，已知当前版本的自动入队 `allow` 豁免（profile 已有该豁免则跳过），
+    未知版本的入队 `agent` 任务（带修复 prompt）等待 Agent 认领。
+  - 插件启动时扫描上次的 `plugin-align.json`，发生升级/重启后自动补入上述修复任务；随后 `kick(3000)` 恢复队列。
+  - 仅预演（`applied=false` 且 `ok=true`）不会入队，避免误改 profile。
+- **界面精简**
+  - 工具卡片默认只显示「兼容修复队列」一行（摘要显示待处理/执行中/Agent 处理中/空闲）；
+    「插件对齐 / 安装前兼容性检查 / 快照与回滚 / 升级历史 / 兼容性垫片 / 运行诊断」收进默认折叠的
+    「高级工具」分组（桌面版保持展开），不再全部平铺给用户。
+  - 移除「插件对齐」「安装前兼容性检查」里的手动「加入修复队列」按钮（改由自动触发）；
+    队列介绍更新为自动触发说明。
+- 测试：新增 `autoRepairTasksFromAlignReport` 用例（预演不入队 / 失败重试 / blocked→allow+agent / 缺 target），共 **82 例**全绿。
+
 ## 0.9.0 (2026-12-21)
 
 **兼容修复队列（agent-aware repair queue）**：参考 dsh-market 的 Agent 安全队列 / drain 模型，

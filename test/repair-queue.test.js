@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { RepairQueue } from '../lib/repair-queue.js'
+import { RepairQueue, autoRepairTasksFromAlignReport } from '../lib/repair-queue.js'
 
 function tempDir() {
 	return mkdtempSync(join(tmpdir(), 'dshv-rq-'))
@@ -185,6 +185,33 @@ test('空闲但被其他维护任务占用的 Agent 不阻塞队列：跳过并�
 		queue.dispose()
 		rmSync(dir, { recursive: true, force: true })
 	}
+})
+
+test('autoRepairTasksFromAlignReport：从对齐报告推导自动修复任务', () => {
+	// 仅预演 → 不自动入队
+	assert.deepEqual(autoRepairTasksFromAlignReport({ ok: true, applied: false, target: '0.3.0-rc.4', plugins: [
+		{ name: 'a', action: 'upgrade', current: '1.0.0', candidate: '2.0.0' },
+		{ name: 'b', action: 'blocked', current: '1.0.0', reason: 'no compatible' },
+	] }), [])
+	// 失败 → 重试 align
+	const failed = autoRepairTasksFromAlignReport({ ok: false, applied: false, target: '0.3.0-rc.4', plugins: [] }, null)
+	assert.equal(failed.length, 1)
+	assert.equal(failed[0].kind, 'align')
+	assert.ok(failed[0].reason.includes('重试'))
+	// 已执行但仍有 blocked：已知版本 → allow；未知版本 → agent
+	const applied = autoRepairTasksFromAlignReport({ ok: true, applied: true, target: '0.3.0-rc.4', plugins: [
+		{ name: 'dsh-ops', action: 'blocked', current: '0.5.7', reason: 'no compatible' },
+		{ name: 'mystery', action: 'unknown', current: null, reason: 'check failed' },
+		{ name: 'ok', action: 'keep' },
+	] }, null)
+	assert.equal(applied.length, 2)
+	assert.equal(applied[0].kind, 'allow')
+	assert.equal(applied[0].plugin, 'dsh-ops')
+	assert.equal(applied[0].version, '0.5.7')
+	assert.equal(applied[1].kind, 'agent')
+	assert.ok(applied[1].prompt.includes('mystery'))
+	// 缺 target 无法推导
+	assert.deepEqual(autoRepairTasksFromAlignReport({ ok: true, applied: true, plugins: [{ name: 'x', action: 'blocked', current: '1.0.0' }] }, ''), [])
 })
 
 test('重启恢复：running 标记失败、waiting 重新排队；clearSettled 清理已结束任务', () => {
