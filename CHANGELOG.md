@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.0 (2026-12-21)
+
+**兼容修复队列（agent-aware repair queue）**：参考 dsh-market 的 Agent 安全队列 / drain 模型，
+把需要在 profile / node_modules 上落盘的兼容修复动作排队，等所有运行中的 Agent 空闲并取得
+`runMaintenance()` 维护占用后串行执行，完成后自动释放。
+
+- **队列引擎**（`lib/repair-queue.js`）：
+  - 持久化 `<DSH_HOME>/dsh-versions/repair-queue.json`；状态 `queued → waiting → running → done/failed`，
+    可 `cancel`（排队/等待中）/ `retry`（失败或已取消）/ `clearSettled`；重启后 `running` 标记失败、`waiting` 重新排队。
+  - 四类修复任务：`align`（执行插件对齐，`apply=true`）、`allow`（`dsh plugin allow-version` 授权 exact-version 豁免）、
+    `shim`（应用可逆兼容垫片）由队列自动排空；`agent`（带修复 prompt，需 Agent 推理/人工决策的任务）不自动执行，
+    由 Agent 用 `dsh_versions_repair_queue {action:"claim"}` 认领、`{action:"report", id, ok, note}` 汇报结果。
+    同参数活动任务自动去重。
+  - Agent 协调：有 Agent `status === "running"` 时任务停在 `waiting` 并写等待说明；全部空闲后对每个空闲 Agent 调
+    `runMaintenance()` 占住维护窗口再执行；空闲但正被其他维护任务占用的 Agent（`runMaintenance` 抛
+    "already has active work"）会被跳过并在任务说明/日志中标注，不阻塞队列；宿主没有 `agents` 服务时直接执行（fail open）。
+  - 监听 `agent/status` / `agent/disposed` / `agent/created` 立即尝试排空，并有 2 秒轮询兜底；启动后 3 秒恢复未完成任务。
+- **HTTP API**：`GET /dsh-versions/repair-queue`、`POST /repair-queue/enqueue|cancel|retry|clear`；
+  入队响应带 `deduped` 与最新队列快照。
+- **Agent 工具**：新增 `dsh_versions_repair_queue`（`list/enqueue/cancel/retry/clear/claim/report`）；
+  `dsh_versions_status` 增加修复队列摘要（待处理/执行中/完成/失败与运行中的 Agent 数）。
+- **UI**：工具区新增「兼容修复队列」手风琴项：摘要显示待处理/执行中/空闲，任务列表含状态徽章、原因/执行说明/错误、
+  次数与取消/重试/清空按钮，每 2.5 秒轮询；「插件对齐」结果提供「加入修复队列」（`align` + 无法对齐插件的 `allow` 任务），
+  「安装前兼容性检查」发现风险时提供一键入队（`align`）。
+- 测试：新增 `test/repair-queue.test.js`（6 例：入队校验/去重/持久化/取消重试、串行执行、Agent 运行中等待与
+  `runMaintenance` 占用释放、其他维护中 Agent 跳过、agent 任务 claim/report、重启恢复与清理）与 `dsh_versions_repair_queue` 用例，共 **81 例**全绿。
+
 ## 0.8.1 (2026-12-21)
 
 修复兼容性垫片在「不适用当前版本」时的状态与动作文案错乱：

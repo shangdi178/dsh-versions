@@ -123,7 +123,7 @@ test('apply：注册中英词典与 settings.section 独立分区', () => {
 test('VersionTab 初始渲染不抛错，包含各卡片标题与能力/工具栏', () => {
 	const tree = mod.__components.VersionTab({ t })
 	const text = textOf(tree)
-	for (const key of ['framework', 'releases', 'pluginAlign', 'compatTool', 'snapshots', 'history', 'shims', 'diagnostics', 'checkUpdates', 'relaunch', 'platformFootnote', 'subtitle']) {
+	for (const key of ['framework', 'releases', 'pluginAlign', 'compatTool', 'repairQueue', 'snapshots', 'history', 'shims', 'diagnostics', 'checkUpdates', 'relaunch', 'platformFootnote', 'subtitle']) {
 		assert.ok(text.includes(zh[key]), `初始渲染应包含「${zh[key]}」`)
 	}
 })
@@ -280,6 +280,14 @@ test('LiveStatusCard：进行中显示实时阶段、进度条与用时，完成
 	const doneText = textOf(done)
 	assert.ok(doneText.includes(zh.liveTitle))
 	assert.ok(doneText.includes(zh.stageDone))
+})
+
+test('RepairQueueSection 初始渲染不抛错', () => {
+	const tree = mod.__components.RepairQueueSection({ t })
+	const text = textOf(tree)
+	assert.ok(text.includes(zh.repairQueue))
+	assert.ok(text.includes(zh.repairQueueIntro))
+	assert.ok(text.includes(zh.repairQueueLoading))
 })
 
 test('DiagnosticsCard 初始渲染不抛错', () => {

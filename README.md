@@ -13,7 +13,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 设置 → 版本管理
 
 ┌──────────────────────────────────────────────────────────────┐
-│ dsh-versions 0.8.1 · 配置 web · 仅限本机访问 [检查更新][重启服务]│
+│ dsh-versions 0.9.0 · 配置 web · 仅限本机访问 [检查更新][重启服务]│
 │ ┌──────────────────────────────────────────────────────────┐ │
 │ │ DSH 主程序                                  latest · …   │ │
 │ │ 0.3.0-rc.4  ● 已是最新版本                              │ │
@@ -31,7 +31,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 │ 0.3.0-rc.3         2026-12-16 16:47   安装                  │
 │ …                                                   [显示全部] │
 │ ▸ 插件对齐   [已执行] 上次对齐于 …                           │
-│ ▸ 安装前兼容性检查   [通过]                                  │
+│ ▸ 安装前兼容性检查   [通过]   ▸ 兼容修复队列 [空闲]          │
 │ ▸ 快照与回滚 (5)   ▸ 升级历史 (16)   ▸ 兼容性垫片 (2)       │
 │ ▸ 运行诊断                                                   │
 │ 引擎：升级 / 恢复 / 重启仅 Windows 可用；版本查看与更新检查各平台通用。│
@@ -52,7 +52,9 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
   标出升级后将无法加载的插件；可逆兼容垫片把被移除的旧 API 移植回框架文件，可随时启用 / 停用还原
 - **Agent 工具接口**（0.8.0）：让会话里的 agent 自己处理兼容问题 —— `dsh_versions_status` /
   `dsh_versions_compat_check` / `dsh_versions_align_plugins` / `dsh_versions_shims` /
-  `dsh_versions_history` / `dsh_versions_diagnostics`，全部为只读或可逆操作，见下节
+  `dsh_versions_repair_queue` / `dsh_versions_history` / `dsh_versions_diagnostics`，见下节
+- **兼容修复队列**（0.9.0）：类似 dsh-market 的 Agent 安全队列 —— 插件对齐 / exact-version 豁免 / 启用垫片等修复动作
+  入队后，等所有运行中的 Agent 空闲并取得 `runMaintenance` 维护占用再串行执行，完成后释放；面板可查看、取消、重试
 
 以下操作用于 npm 全局安装版。
 
@@ -75,9 +77,35 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 > 快照/回滚机制的设计思路参考了 [SuCriss/dsh-version-update](https://github.com/SuCriss/dsh-version-update)
 > （Apache-2.0），代码为本项目原创 MIT 实现，见 [STUDY.md](./STUDY.md)。
 
+## 兼容修复队列（0.9.0，agent-aware）
+
+借鉴 dsh-market 的 Agent 安全队列 / drain 模型：修复动作需要改 profile / node_modules，不能在其他 Agent 回合中途执行。
+
+1. 用户在「插件对齐」结果点「加入修复队列」→ 入队 `align`（待升级插件）与 `allow`（无法对齐但版本已知的插件，授权 exact-version 豁免）
+   或 `agent`（无法自动处理，附修复 prompt 留给 Agent 认领）；在「安装前兼容性检查」发现风险时入队 `align`；
+   也可由 agent 调 `dsh_versions_repair_queue` 入队 `shim` / `agent` 等。
+   - `align` / `allow` / `shim` 由队列自动排空；
+   - `agent` 任务不会被自动执行。Agent 用 `dsh_versions_repair_queue {action:"claim"}` 认领最早的一条（拿到 prompt），
+     处理完用 `{action:"report", id, ok:true|false, note|error}` 汇报完成/失败。
+2. 队列持久化在 `<DSH_HOME>/dsh-versions/repair-queue.json`，串行执行：
+   - 有 Agent `status === "running"` → 任务停在 `waiting`（写明等待哪些 Agent）；
+   - 全部空闲 → 对每个空闲 Agent 调 `runMaintenance()` 占住维护窗口再执行，完成后释放；空闲但正被其他维护任务占用的
+     Agent 会被跳过并在任务说明/`repair-queue.log` 中标注，不阻塞队列；
+   - 宿主没有 `agents` 服务时直接执行（fail open）；重启后 `running` 标记失败、`waiting` 重新排队。
+3. 面板「工具 → 兼容修复队列」每 2.5 秒刷新：状态徽章（排队中 / 等待 Agent 空闲 / 执行中 / 完成 / 失败 / 已取消）、
+   原因 / 说明 / 错误、尝试次数、取消 / 重试 / 清空已结束。
+
+| 路由 | 说明 |
+| --- | --- |
+| `GET  /dsh-versions/repair-queue` | 队列快照：`busy`、`counts`、`runningAgents`、`tasks` |
+| `POST /dsh-versions/repair-queue/enqueue` | `{kind:"align", target}` / `{kind:"allow", plugin, version, target}` / `{kind:"shim", shimId}` / `{kind:"agent", prompt, reason?, target?, plugin?}`；同参数活动任务去重 |
+| `POST /dsh-versions/repair-queue/cancel` | `{id}`（排队/等待中可取消） |
+| `POST /dsh-versions/repair-queue/retry` | `{id}`（失败或已取消可重试） |
+| `POST /dsh-versions/repair-queue/clear` | 清空已结束任务 |
+
 ## Agent 工具接口（0.8.0）
 
-插件通过 `ctx.tools.register` 向所有 dsh agent 会话注册 6 个全局工具（`dsh_versions_*`），让用户的 agent
+插件通过 `ctx.tools.register` 向所有 dsh agent 会话注册 7 个全局工具（`dsh_versions_*`），让用户的 agent
 在遇到插件不兼容、升级失败或垫片问题时可以自行查询与处理：
 
 | 工具 | 作用 | 写操作？ |
@@ -86,6 +114,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 | `dsh_versions_compat_check` | 安装前兼容性预检：比对目标 `@deepseek-ai/dsh-settings` 导出与已装插件具名导入 | 只读 |
 | `dsh_versions_align_plugins` | 插件对齐：默认 `apply=false` 预演；`apply=true` 才写回 profile 并安装（失败还原） | 需显式 `apply=true` |
 | `dsh_versions_shims` | `list` / `apply` / `remove` 可逆兼容垫片（不适用版本只记为待命） | 可逆 |
+| `dsh_versions_repair_queue` | 兼容修复队列：`list` / `enqueue`（align / allow / shim / agent）/ `claim` / `report` / `cancel` / `retry` / `clear` | 入队 / 认领 / 调度 |
 | `dsh_versions_history` | 升级历史（`limit` 默认 10）+ 本地快照列表 | 只读 |
 | `dsh_versions_diagnostics` | 插件 / 核心 / npm / 系统 Node.js / 快照目录诊断 | 只读 |
 
@@ -95,7 +124,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 ## Windows 官方桌面版
 
 用桌面应用菜单的 **管理 dsh 命令** 注册桌面版命令。完全退出应用后，用该命令向
-`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.8.1.tgz`。
+`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.9.0.tgz`。
 已有插件时，先备份整个 Desktop profile，再在退出后使用桌面版的命令移除旧包并添加修复包。
 也可用桌面版「插件」页添加本地 tarball。安装后重开桌面版。
 
@@ -122,7 +151,7 @@ dsh plugin --profile web add ./dsh-versions
 
 # 方式三：离线 tarball
 npm pack                       # 在 dsh-versions 仓库根目录执行
-dsh plugin --profile web add ./dsh-versions-0.8.1.tgz
+dsh plugin --profile web add ./dsh-versions-0.9.0.tgz
 ```
 
 装完重启 dsh web，进 **设置 → 版本管理**。
@@ -157,7 +186,7 @@ dsh plugin --profile web add ./dsh-versions-0.8.1.tgz
 零依赖、零构建：`lib/` 即产物，直接可跑。
 
 ```sh
-npm test        # 72 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件 + agent 工具
+npm test        # 81 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件 + agent 工具 + 修复队列
 ```
 
 - 服务端（`lib/index.js`）：cordis 插件，`inject: ['webServer', 'loader']`，
