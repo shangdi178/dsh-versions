@@ -61,6 +61,7 @@ test('pickCompatibleVersion 取最新且满足约束的版本', () => {
 	assert.equal(pickCompatibleVersion(versions, '0.2.2-rc.5').version, '0.2.2-rc.5')
 	// 目标 0.2.3：三者里 0.2.3 满足，^0.2.2-rc.5 的上界是 0.3.0，也满足 → 取 0.2.3
 	assert.equal(pickCompatibleVersion(versions, '0.2.3').version, '0.2.3')
+	assert.equal(pickCompatibleVersion({ ...versions, '0.0.0-stage': { stub: true } }, '0.9.9'), null)
 	assert.equal(pickCompatibleVersion({}, '0.2.2'), null)
 })
 

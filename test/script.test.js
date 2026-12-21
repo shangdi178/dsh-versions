@@ -32,6 +32,10 @@ test('升级脚本：npm 安装走 .NET Process（可靠取退出码），regist
 		s.includes("' install -g @deepseek-ai/dsh@0.1.2-alpha.3 --force --registry ' + $reg"),
 		'目标版本与 registry 应拼在同一个参数串中，不能拆行',
 	)
+	assert.ok(
+		s.includes(`'"${p.npmCliJs}"' + ' install -g`),
+		'npm-cli.js 路径必须带引号传给 node（回归：路径含空格被截断成 C:\\Program，Cannot find module）',
+	)
 	assert.ok(s.includes('$code = $proc.ExitCode'), '必须读取真实退出码')
 	assert.ok(s.includes('taskkill /F /T /PID $proc.Id'), '超时应按 PID 结束进程树')
 	assert.ok(!s.includes('cmdLines'), '不应再回退到 cmd 批处理（引号/ANSI 编码/残留进程问题）')

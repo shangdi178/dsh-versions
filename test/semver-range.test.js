@@ -19,6 +19,10 @@ test('caret：0.x 收窄到次版本', () => {
 	// ^1.x 放行到下一个主版本
 	assert.equal(satisfies('1.9.9', '^1.2.3'), true)
 	assert.equal(satisfies('2.0.0', '^1.2.3'), false)
+	// 回归：上一级边界的预发布版不得命中（npm includePrerelease 语义）
+	assert.equal(satisfies('0.3.0-rc.4', '^0.2.0-rc.2'), false)
+	assert.equal(satisfies('0.3.0-rc.4', '^0.2.2-rc.1'), false)
+	assert.equal(satisfies('0.3.0-rc.4', '^0.3.0-rc.1'), true)
 })
 
 test('tilde：锁到次版本', () => {
@@ -41,6 +45,7 @@ test('通配与省略段', () => {
 	assert.equal(satisfies('0.2.5', '0.x'), true)
 	assert.equal(satisfies('0.2.5', '0.2.x'), true)
 	assert.equal(satisfies('0.3.0', '0.2.x'), false)
+	assert.equal(satisfies('0.3.0-rc.1', '0.2.x'), false)
 	// npm 允许省略：`0.2` = 0.2.x，`^0.2` 与 `^0.2.0` 同义
 	assert.equal(satisfies('0.2.9', '0.2'), true)
 	assert.equal(satisfies('0.3.0', '0.2'), false)
