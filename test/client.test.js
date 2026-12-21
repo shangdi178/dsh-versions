@@ -17,6 +17,9 @@ function loadClient() {
 		useCallback(fn) {
 			return fn
 		},
+		useRef(value) {
+			return { current: value }
+		},
 	}
 	let loaded = null
 	const document = {
@@ -117,10 +120,10 @@ test('apply：注册中英词典与 settings.section 独立分区', () => {
 	assert.equal(typeof calls.slot.component, 'function')
 })
 
-test('VersionTab 初始渲染不抛错，包含各卡片标题', () => {
+test('VersionTab 初始渲染不抛错，包含各卡片标题与能力/工具栏', () => {
 	const tree = mod.__components.VersionTab({ t })
 	const text = textOf(tree)
-	for (const key of ['title', 'releases', 'pluginAlign', 'snapshots', 'history', 'shims', 'diagnostics']) {
+	for (const key of ['framework', 'releases', 'pluginAlign', 'compatTool', 'snapshots', 'history', 'shims', 'diagnostics', 'checkUpdates', 'relaunch', 'platformFootnote', 'subtitle']) {
 		assert.ok(text.includes(zh[key]), `初始渲染应包含「${zh[key]}」`)
 	}
 })
@@ -163,7 +166,7 @@ test('OverviewCard：当前版本高于 latest 时提示 ahead，不显示更新
 	assert.equal(findNodes(tree, (n) => n.type === 'button').length, 0)
 })
 
-test('ReleasesCard：当前版本行标记当前、最新行显示更新按钮、筛选按钮存在', () => {
+test('ReleasesCard：当前版本行标记当前、最新行显示更新按钮、筛选页签带计数', () => {
 	const tree = mod.__components.ReleasesCard({
 		t,
 		releases: {
@@ -189,8 +192,10 @@ test('ReleasesCard：当前版本行标记当前、最新行显示更新按钮�
 	assert.ok(text.includes('0.2.2-rc.1'))
 	const buttons = findNodes(tree, (n) => n.type === 'button')
 	assert.ok(buttons.some((b) => textOf(b).trim() === zh.update), '最新版应显示「更新」按钮')
-	assert.ok(buttons.some((b) => textOf(b).trim() === zh.checkUpdates), '应有检查更新按钮')
 	assert.ok(text.includes(zh.filterAll) && text.includes(zh.filterLine) && text.includes(zh.filterStable))
+	const tabs = findNodes(tree, (n) => n.type === 'button' && n.props.className === 'dv_tab')
+	assert.equal(tabs.length, 3, '应有 3 个筛选页签')
+	assert.ok(textOf(tabs[0]).includes('2'), '全部页签应带总数计数')
 	const rows = findNodes(tree, (n) => n.type === 'tr' && n.props['data-current'] === 'true')
 	assert.equal(rows.length, 1, '只应高亮当前版本行')
 })
@@ -222,8 +227,46 @@ test('PluginAlignSection：预载 /state 的上次对齐报告并渲染升级/�
 	assert.ok(text.includes('no compatible version'))
 	assert.ok(text.includes(zh.pluginAlignApplied))
 	assert.ok(text.includes(zh.pluginAlignSummary.replace('{u}', '1').replace('{b}', '1')))
-	const pills = findNodes(tree, (n) => n.type === 'button' && n.props.className === 'dv_pill')
+	const pills = findNodes(tree, (n) => n.type === 'button' && n.props.className === 'dv_pick')
 	assert.ok(pills.some((b) => textOf(b).includes('latest 0.3.0-rc.4')), '应有 latest 快捷目标版本')
+})
+
+test('CompatTool：展示安装前兼容性检查说明与目标版本输入', () => {
+	const tree = mod.__components.CompatTool({
+		t,
+		current: '0.2.2-rc.1',
+		distTags: { latest: '0.3.0-rc.4', next: '0.3.0-rc.4' },
+	})
+	const text = textOf(tree)
+	assert.ok(text.includes(zh.compatTool))
+	assert.ok(text.includes(zh.compatToolIntro))
+	assert.ok(text.includes(zh.compatRun))
+	const input = findNodes(tree, (n) => n.type === 'input')
+	assert.ok(input.length === 1 && input[0].props.value === '0.3.0-rc.4', '默认目标应跟随 latest')
+})
+
+test('LiveStatusCard：进行中显示实时阶段、进度条与用时，完成时显示完成状态', () => {
+	const running = mod.__components.LiveStatusCard({
+		t,
+		status: 'installing',
+		message: '安装 dsh 0.2.2-rc.1 -> 0.3.0-rc.4（已等待 120 秒）',
+		active: true,
+		elapsedMs: 125000,
+	})
+	const runningText = textOf(running)
+	assert.ok(runningText.includes(zh.liveTitle))
+	assert.ok(runningText.includes('安装核心'))
+	assert.ok(runningText.includes(zh.liveElapsed.replace('{s}', '2:05')))
+	const bar = findNodes(running, (n) => n.props && n.props.className === 'dv_progressBar')[0]
+	assert.ok(bar, '应有进度条')
+	assert.equal(bar.props.style.width, '15%', '安装阶段进度应按已等待秒数计算')
+	const steps = findNodes(running, (n) => n.props && n.props.className === 'dv_step')
+	assert.equal(steps.length, 4)
+	assert.equal(steps[0].props['data-state'], 'active')
+	const done = mod.__components.LiveStatusCard({ t, status: 'done', message: '已切换到 dsh 0.3.0-rc.4', active: false, elapsedMs: null })
+	const doneText = textOf(done)
+	assert.ok(doneText.includes(zh.liveTitle))
+	assert.ok(doneText.includes(zh.stageDone))
 })
 
 test('DiagnosticsCard 初始渲染不抛错', () => {

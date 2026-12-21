@@ -1,7 +1,8 @@
 # 发布清单（dsh-versions → npm / GitHub）
 
-> 🆕 **v0.7.0 (2026-12-21) 发布准备**：合入 [PR #2](https://github.com/shangdi178/dsh-versions/pull/2)（@Aurelucien，
-> Windows 官方桌面版支持）+ 插件对齐可靠性修复 + 界面重做。发布前把下方示例里的版本号/打包文件名核对为 `0.7.0`。
+> 🆕 **v0.7.1 (2026-12-21) 发布准备**：合入 [PR #2](https://github.com/shangdi178/dsh-versions/pull/2)（@Aurelucien，
+> Windows 官方桌面版支持）+ 插件对齐可靠性修复 + 界面重做（0.7.0）+ 排版/动效/实时进度/兼容性检查可视化（0.7.1）。
+> 发布前把下方示例里的版本号/打包文件名核对为 `0.7.1`。
 >
 > ✅ **v0.2.1 已于 2026-09-02 发布完成**（GitHub main + 标签 + Release，npm）。
 >
@@ -23,7 +24,7 @@ lib/index.js  lib/plugin-align-cli.js  lib/plugin-align.js  lib/semver-range.js
 lib/shim-cli.js  lib/shim.js  lib/snapshot.js
 ```
 
-当前（0.7.0）`npm pack` 共 17 个文件，可用上面的 `--dry-run` 复核。
+当前（0.7.1）`npm pack` 共 17 个文件，可用上面的 `--dry-run` 复核。
 
 无 test/ 泄漏、无 .git、无多余产物。若你改动过 `files` 白名单或新增文件，先重跑：
 
