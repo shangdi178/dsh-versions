@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.7.0 (2026-12-21)
+
+> 感谢 [@Aurelucien](https://github.com/Aurelucien) 的 [PR #2](https://github.com/shangdi178/dsh-versions/pull/2)
+> —— Windows 官方桌面版版本管理。本版本合入该贡献，并在其上继续修复插件对齐与重做界面。
+
+- **Windows 官方桌面版支持（PR #2，@Aurelucien）**
+  - 桌面 Host（Electron）走 DeepSeek 官方签名安装包切换版本：校验 Authenticode / 发布者 / 确切版本，
+    等待完全退出后备份安装目录、DSH Home 与桌面用户数据，再调用官方安装器并核对磁盘核心版本。
+  - 支持升级 / 降级 / 重装、离线回滚（`%LOCALAPPDATA%\dsh-versions\desktop\installers` 缓存安装包并重启验签）、
+    整个桌面应用重启；安装失败时检查原版本并按需用已验签的旧版安装器恢复。
+  - 新增 `POST /dsh-versions/diagnostics` 运行诊断（插件 / Host / 资源目录 / 系统 Node.js 与 npm 路径）。
+  - 桌面版与 CLI 版能力隔离：桌面版隐藏插件对齐 / 垫片入口，改由官方安装器与「插件」页管理。
+- **npm 全局版升级引擎（PR #2 修复与加固）**
+  - 修复升级脚本未给 `npm-cli.js` 路径加引号导致 `C:\Program Files\...` 被截断为 `C:\Program`、
+    每次更新都报 `Cannot find module` 并回滚的问题。
+  - 安装前校验 npm 全局安装目标与当前运行的 dsh 目录一致，并用 `--prefix` 显式指定安装位置。
+- **插件对齐可靠性修复**
+  - 修复 `semver-range` 预发布上界判定：`^` / `~` / 通配范围的上界按 `<upper-0` 处理，
+    `0.3.0-rc.x` 不再被误判为满足 `^0.2.x`（此前因此错选 `dsh-ops@0.4.1`，安装被 dsh 拒绝）。
+  - 忽略 registry 里的 `stub` 占位包（如 `dsh-ops@0.0.0-stage`），不再把它当成可用候选版本。
+- **界面重做（UI）**
+  - 概览卡：当前版本大号显示 + 更新状态芯片（已是最新 / 发现新版本 / 高于 latest）+ 渠道芯片 +
+    latest / 当前版本 / 稳定版数量瓦片 + 一键「更新到 x.y.z」（复用二次确认与兼容性检查）。
+  - npm 版本列表：新增「全部 / 当前系列 / 稳定版」筛选、默认 12 行折叠（可展开/收起）、
+    「检查更新」强制刷新（绕过 10 分钟缓存）、检查时间、当前行高亮、「最新」芯片与「更新/安装/重装」按钮区分。
+  - 插件对齐：自动预载 `/state` 中上次对齐报告，目标版本默认跟随 latest 并提供 latest / next / alpha / 当前
+    快捷芯片，显示「待升级 / 无法对齐」汇总与失败详情，执行成功后自动刷新状态。
+  - 升级状态横幅：增加阶段芯片（准备中 / 安装中 / 对齐插件 / 重启中 …）与成功/失败配色。
+  - 「运行诊断」改为结构化卡片（插件、运行环境、dsh 核心、npm、系统 Node.js、快照目录），
+    原始 JSON 折叠 + 一键复制。
+  - 统一卡片 / 主按钮 / 幽灵按钮 / 焦点可见样式，小屏适配（概览两列在窄屏折叠为单列）。
+- **接口与能力**
+  - `GET /dsh-versions/releases` 新增 `latest` / `updateAvailable` / `aheadOfLatest`，支持 `?refresh=1` 强制刷新。
+  - `GET /dsh-versions/state` 新增 `pluginVersion`。
+- 测试：新增 `test/releases.test.js`（2 例）与 `test/client.test.js`（8 例：词典对齐、注册、初始渲染、
+  一键更新、版本筛选、对齐报告、诊断卡），共 **63 例**全绿。
+
 ## 0.6.0 (2026-12-03)
 
 - **dsh 升级后自动对齐第三方插件**（升级脚本内新增 `aligning` 阶段，位于垫片应用之后、重启之前）：

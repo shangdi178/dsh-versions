@@ -12,28 +12,36 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 ```
 设置 → 版本管理
 
-┌──────────────────────────────────────────────────┐
-│ dsh 版本管理                        [重启服务]     │
-│ dsh 主程序                        0.1.1-rc.2      │
-│ 渠道  latest 0.1.1-rc.2 ✓   next —   alpha —      │
-│ npm 版本列表                                      │
-│ 版本          发布时间              渠道   操作     │
-│ 0.1.1-rc.2    2026-08-30 …    latest [重装]      │
-│ 0.1.2-alpha.3 2026-08-29 …           [安装]      │
-│ …                                                 │
-│ 插件对齐                                          │
-│ 目标版本 [0.2.2-rc.5] [预览] [对齐]                │
-│ 升级 1 个：foo 0.1.0 → 0.1.1                     │
-│ 升级历史（2）  0.1.1-rc.2 → 0.1.2-alpha.3 失败 …  │
-└──────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ dsh 版本管理                                      [重启服务] │
+│ 本地版本管理 · 仅限本机访问                                  │
+│ ┌──────────────────────────────────────────────────────────┐ │
+│ │ DSH 主程序                          0.2.2-rc.1           │ │
+│ │ [发现新版本 0.3.0-rc.4]   [更新到 0.3.0-rc.4]            │ │
+│ │ latest 0.2.2-rc.1 ✓   next 0.3.0-rc.4   alpha —         │ │
+│ └──────────────────────────────────────────────────────────┘ │
+│ npm 版本列表   25 个版本            检查于 …   [检查更新]   │
+│ [全部] [当前系列] [稳定版]                                   │
+│ 版本           发布时间        渠道     操作                 │
+│ 0.3.0-rc.4     2026-12-21 …   latest  [更新]                │
+│ 0.2.2-rc.1     2026-11-08 …            [重装]               │
+│ …                                    [显示全部（25）]        │
+│ ▸ 插件对齐   [已执行]  上次对齐于 …                          │
+│ ▸ 快照与回滚 (5)                                             │
+│ ▸ 升级历史 (2)                                               │
+│ ▸ 兼容性垫片 (2)                                             │
+│ ▸ 运行诊断                                                   │
+└──────────────────────────────────────────────────────────────┘
 ```
 
 ## 功能
 
-- **版本总览**：dsh 主程序当前版本 + 当前渠道（`latest` / `next` / `alpha` 对应的 dist-tags）
-- **一键检查更新**：查询 dsh 主程序在 npm registry 上的最新版本（10 分钟缓存）
-- **npm 版本列表**：dsh 已发布版本与渠道。桌面版会寻找同版本的官方 Windows 安装包。
-- **Windows 桌面版**：官方安装包切换、离线安装包恢复、整个桌面应用重启，见下节。
+- **版本总览**：概览卡展示当前 dsh 版本、渠道（`latest` / `next` / `alpha`）、更新状态芯片
+  （已是最新 / 发现新版本 / 高于 latest）、稳定版数量，并提供一键「更新到 x.y.z」
+- **一键检查更新**：查询 dsh 主程序在 npm registry 上的最新版本（10 分钟缓存；面板「检查更新」可 `?refresh=1` 强制刷新）
+- **npm 版本列表**：dsh 已发布版本与渠道，支持「全部 / 当前系列 / 稳定版」筛选与折叠；桌面版会寻找同版本的官方 Windows 安装包
+- **Windows 桌面版**：官方安装包切换、离线安装包恢复、整个桌面应用重启，见下节
+- **运行诊断**：结构化展示插件、运行环境、dsh 核心、npm、系统 Node.js 与快照目录，原始 JSON 可一键复制
 
 以下操作用于 npm 全局安装版。
 
@@ -59,7 +67,7 @@ Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows np
 ## Windows 官方桌面版
 
 用桌面应用菜单的 **管理 dsh 命令** 注册桌面版命令。完全退出应用后，用该命令向
-`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.6.1-desktop.1.tgz`。
+`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.7.0.tgz`。
 已有插件时，先备份整个 Desktop profile，再在退出后使用桌面版的命令移除旧包并添加修复包。
 也可用桌面版「插件」页添加本地 tarball。安装后重开桌面版。
 
@@ -86,7 +94,7 @@ dsh plugin --profile web add ./dsh-versions
 
 # 方式三：离线 tarball
 npm pack                       # 在 dsh-versions 仓库根目录执行
-dsh plugin --profile web add ./dsh-versions-0.6.1-desktop.1.tgz
+dsh plugin --profile web add ./dsh-versions-0.7.0.tgz
 ```
 
 装完重启 dsh web，进 **设置 → 版本管理**。
@@ -102,8 +110,8 @@ dsh plugin --profile web add ./dsh-versions-0.6.1-desktop.1.tgz
 
 | 路由 | 说明 |
 | --- | --- |
-| `GET  /dsh-versions/state` | dsh 主程序版本 + 平台/引擎支持状态 |
-| `GET  /dsh-versions/releases` | dsh 全部已发布版本 + 渠道（dist-tags + 发布时间） |
+| `GET  /dsh-versions/state` | dsh 主程序版本 + 插件版本 + 平台/引擎/桌面支持状态 |
+| `GET  /dsh-versions/releases` | dsh 全部已发布版本 + 渠道（dist-tags + 发布时间）+ `latest` / `updateAvailable` / `aheadOfLatest`；`?refresh=1` 跳过缓存 |
 | `GET  /dsh-versions/upgrade-status` | 当前升级任务状态（文件态，可断连恢复） |
 | `GET  /dsh-versions/history` | 本地升级历史 |
 | `GET  /dsh-versions/snapshots` | 本地版本快照清单（usable/at + 是否忙态） |
@@ -121,7 +129,7 @@ dsh plugin --profile web add ./dsh-versions-0.6.1-desktop.1.tgz
 零依赖、零构建：`lib/` 即产物，直接可跑。
 
 ```sh
-npm test        # 版本比较 + 升级/重启脚本生成回归 + 快照回滚（node:test）
+npm test        # 63 例：版本比较 + 升级/重启脚本生成回归 + 快照回滚 + 插件对齐 + 更新状态 + 客户端词典/组件
 ```
 
 - 服务端（`lib/index.js`）：cordis 插件，`inject: ['webServer', 'loader']`，
@@ -134,6 +142,14 @@ npm test        # 版本比较 + 升级/重启脚本生成回归 + 快照回滚�
   注册与 General / Plugins / Models 同级的「版本管理」独立设置分区，
   中英双语词典经 `ctx.locale.register` 注册
 - 升级引擎产物：`~/.dsh/dsh-versions/`（状态、日志、备份、快照、历史）
+
+## 贡献者
+
+- **[@Aurelucien](https://github.com/Aurelucien)** — [PR #2](https://github.com/shangdi178/dsh-versions/pull/2)：
+  Windows 官方桌面版版本管理（签名安装包切换 / 离线回滚 / 桌面助手）、运行诊断、
+  npm 全局目标校验与 `--prefix`、`npm-cli.js` 路径引号修复（合入 0.7.0）。
+- **[SuCriss/dsh-version-update](https://github.com/SuCriss/dsh-version-update)** — 快照/回滚机制的设计思路参考
+  （Apache-2.0；本项目代码为原创 MIT 实现，见 [STUDY.md](./STUDY.md)）。
 
 ## License
 
