@@ -1,12 +1,13 @@
 # dsh-versions
 
-DeepSeek Harness（dsh）主程序版本管理插件：在 dsh web 的 **设置 → 版本管理**（与
+DeepSeek Harness（dsh）主程序版本管理插件：在 **设置 → 版本管理**（与
 General / Plugins / Models 同级的独立分区）里，查看 dsh 主程序版本，一键检查 npm 更新，
 并支持**在线升级 dsh 主程序**（升级/降级/重装、备份回滚、升级历史、手动重启服务）以及
 **升级后自动对齐第三方插件**（把因 dsh 版本变化而断裂的插件换到兼容版本）。
 
-升级引擎走 `npm install -g @deepseek-ai/dsh@<版本>`，备份回滚点完整复制框架目录，失败自动恢复；
-纯本地、仅限本机访问。插件对齐只改**确实不兼容**的插件版本，其它插件不动。
+Windows 官方 x64 桌面版通过官方签名安装包切换版本。Windows npm 全局安装版通过
+`npm install -g @deepseek-ai/dsh@<版本>` 切换，备份回滚点完整复制框架目录。
+版本管理服务仅限本机访问。
 
 ```
 设置 → 版本管理
@@ -31,14 +32,17 @@ General / Plugins / Models 同级的独立分区）里，查看 dsh 主程序版
 
 - **版本总览**：dsh 主程序当前版本 + 当前渠道（`latest` / `next` / `alpha` 对应的 dist-tags）
 - **一键检查更新**：查询 dsh 主程序在 npm registry 上的最新版本（10 分钟缓存）
-- **npm 版本列表**：dsh 全部已发布版本 + 渠道（`latest` / `next` / `alpha` 对应的 dist-tags），
-  可对任意已发布版本发起**安装 / 重装**（升级、降级均可）
+- **npm 版本列表**：dsh 已发布版本与渠道。桌面版会寻找同版本的官方 Windows 安装包。
+- **Windows 桌面版**：官方安装包切换、离线安装包恢复、整个桌面应用重启，见下节。
+
+以下操作用于 npm 全局安装版。
+
 - **升级引擎**：升级前自动做**本地版本快照** + 备份框架目录 → `npm install -g`
   （npmjs → npmmirror 双源，仍失败停服重试一轮）→ 以磁盘 package.json 版本为准校验
   → 失败先暂存校验再恢复备份（失败也保留原目录）→ 停服拉起新版本生效；新版本启动失败会自动回滚并拉起旧版本
 - **失败可诊断**：升级状态区分 `[下载失败]` / `[安装失败]` / `[启动失败]` / `[恢复失败]`，并给出备份路径
 - **快照秒级回滚**：每次升级前自动为当前版本存本地快照（`~/.dsh/dsh-versions/snapshots/`），
-  可对任意历史版本**秒级回滚**（免 npm、免网络；自动修剪保留 5 个）
+  可恢复仍保留在磁盘上的历史版本（免 npm、免网络；自动保留 5 个）
 - **升级历史**：本地 `history.jsonl` 记录每次升级/回滚的 from/to/结果，可一键恢复到历史版本
 - **升级后自动对齐插件**：升级脚本在应用垫片之后、拉起新版本之前执行插件对齐。两道闸门：
   插件声明的 dsh 版本区间（`@deepseek-ai/dsh*` peers / `engines.dsh`）与导入面（是否静态导入了
@@ -52,7 +56,23 @@ General / Plugins / Models 同级的独立分区）里，查看 dsh 主程序版
 > 快照/回滚机制的设计思路参考了 [SuCriss/dsh-version-update](https://github.com/SuCriss/dsh-version-update)
 > （Apache-2.0），代码为本项目原创 MIT 实现，见 [STUDY.md](./STUDY.md)。
 
-## 安装
+## Windows 官方桌面版
+
+用桌面应用菜单的 **管理 dsh 命令** 注册桌面版命令。完全退出应用后，用该命令向
+`desktop` profile 添加插件，例如 `dsh plugin --profile desktop add C:\path\dsh-versions-0.6.1-desktop.1.tgz`。
+已有插件时，先备份整个 Desktop profile，再在退出后使用桌面版的命令移除旧包并添加修复包。
+也可用桌面版「插件」页添加本地 tarball。安装后重开桌面版。
+
+1. 进入 **设置 → 版本管理**，选目标版本并确认。可点 **运行诊断**，检查当前插件、Host、资源目录与系统 Node.js/npm 的实际路径。
+2. 等待退出提示，再用 **应用 → 退出** 完全退出。保持应用关闭，助手完成后会请求启动桌面版。关闭窗口可能会让应用继续在托盘运行。
+3. 重开后核对「关于」和版本管理里的版本，打开原会话和插件列表。升级、降级和重装使用同一流程。
+4. 需要离线恢复时，在 **已缓存的桌面安装包** 选择版本。恢复前会重新验证目标和当前版安装包的签名。旧版插件留下的核心 npm 快照只适用于原 CLI 安装。
+
+切换使用 `download.deepseek.com` 的版本化 Windows x64 安装器，先查 stable，未发布时再查 develop。Windows 任务计划程序以当前用户启动助手，助手校验 Authenticode、DeepSeek 发布者和确切版本。等待应用退出后，助手在 `%LOCALAPPDATA%\dsh-versions\desktop\backup-*` 保存安装目录、DSH Home 和桌面用户数据，再调用官方安装器。安装器处理正在运行的实例、目录占用以及目录替换。助手校验磁盘上的核心包版本，再请求重开桌面版。首次启动结果可在桌面窗口验证。
+
+下载、签名或备份失败时，助手在替换前退出。安装失败时，助手检查原版本并在需要时调用已验签的旧版安装器。若应用仍未启动，查看 `%LOCALAPPDATA%\dsh-versions\desktop\status.json` 和相邻的备份，完全退出桌面版后用 `installers` 下的原版签名安装器恢复到原路径。若需恢复用户数据，先关闭桌面版，把现有数据目录移到另一个名字，再把对应备份目录复制回原位置。`dsh-home` 对应启动使用的 `DSH_HOME`（默认 `%USERPROFILE%\.dsh`），`desktop-user-data` 对应 `%APPDATA%\@deepseek-ai\dsh-desktop`。应用重新启动并核对数据后，再清理不再需要的旧备份。
+
+## npm 全局版安装
 
 需要 dsh ≥ 0.1.0（`dsh plugin` 命令自 0.1.x 提供）。三种方式任选其一：
 
@@ -66,7 +86,7 @@ dsh plugin --profile web add ./dsh-versions
 
 # 方式三：离线 tarball
 npm pack                       # 在 dsh-versions 仓库根目录执行
-dsh plugin --profile web add ./dsh-versions-0.3.0.tgz
+dsh plugin --profile web add ./dsh-versions-0.6.1-desktop.1.tgz
 ```
 
 装完重启 dsh web，进 **设置 → 版本管理**。
@@ -91,7 +111,8 @@ dsh plugin --profile web add ./dsh-versions-0.3.0.tgz
 | `POST /dsh-versions/plugin-align` | 执行插件对齐，body `{target, apply: true}`；升级中拒绝（409） |
 | `POST /dsh-versions/upgrade` | 安装指定版本（升级/降级/重装，升级前自动快照 + 失败自动回滚），body `{target}` |
 | `POST /dsh-versions/restore` | 从快照恢复指定版本（免 npm/网络；升级中拒绝），body `{version}` |
-| `POST /dsh-versions/relaunch` | 手动重启 dsh web 服务 |
+| `POST /dsh-versions/relaunch` | 重启 dsh web 服务，或准备重启桌面应用 |
+| `POST /dsh-versions/diagnostics` | 读取 Host、框架和插件路径，并尝试执行系统 Node.js 与 npm 的版本查询 |
 
 写接口带跨站防护：环回地址 + Host 白名单 + Origin / Sec-Fetch-Site 校验。
 
