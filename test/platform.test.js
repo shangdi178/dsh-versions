@@ -52,3 +52,16 @@ test('桌面安装器版本只允许 an exact versioned Windows filename', () =>
 		assert.equal(desktopVersion(version), false)
 	}
 })
+
+test('路由接入 DSH 路由准入并声明宿主下限（>=0.2.3）', () => {
+	const expectedRange = '>=0.2.3-0 <0.4.0-0'
+	const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+	const manifest = JSON.parse(readFileSync(new URL('../dsh.plugin.json', import.meta.url), 'utf8'))
+	assert.equal(pkg.engines?.dsh, expectedRange, 'package.json engines.dsh 应给 awesome-dsh-plugin 与宿主兼容检查识别')
+	assert.equal(manifest.engines?.dsh, expectedRange, 'dsh.plugin.json engines.dsh 应与 package.json 一致')
+	const indexSrc = readFileSync(new URL('../lib/index.js', import.meta.url), 'utf8')
+	const routeBlock = indexSrc.match(/const route = \{[\s\S]*?ctx\.webServer\.register\(route\)/)
+	assert.ok(routeBlock !== null, '应能定位路由注册块')
+	assert.match(routeBlock[0], /auth: 'required'/, '所有命中 /dsh-versions 前缀的请求都应先通过 DSH 路由准入（已认证 Peer）')
+	assert.ok(routeBlock[0].indexOf("auth: 'required'") < routeBlock[0].indexOf('handler:'), 'auth 必须声明在路由注册对象上，而不是交给 handler 自重检查')
+})

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 (2026-12-22)
+
+接入 DSH 路由准入并声明宿主机兼容下限（满足 awesome-dsh-plugin 的 HTTP 路由安全要求，移除条目的路由披露提示）。
+
+- `lib/index.js`：`/dsh-versions` 前缀路由显式声明 `auth: 'required'`，请求先经 DSH WebServer 路由准入，要求已认证的浏览器 Peer（由 `dsh-client-connection` 的 `webserver/authorize` 校验登录态与来源）；原有回环地址 / Host / Origin 校验保留为纵深防御。
+- `package.json`、`dsh.plugin.json`：声明 `engines.dsh: ">=0.2.3-0 <0.4.0-0"`（DSH 0.2.3 引入路由准入；仍支持 0.3.0-rc 系列）。
+- 测试：新增路由准入与宿主范围契约用例，共 **83 例**全绿。
+
 ## 0.9.1 (2026-12-21)
 
 兼容修复队列改为**自动触发**，界面只展示必要入口（其余收进「高级工具」）。

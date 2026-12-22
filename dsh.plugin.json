@@ -1,10 +1,10 @@
 {
   "id": "dsh-versions",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "main": "./lib/index.js",
   "description": "dsh 主程序版本管理：查看 dsh 版本，检查 npm 更新，在线升级/降级/重装（升级前自动快照与秒级回滚；Windows 官方桌面版走签名安装包）、自动对齐第三方插件、安装前兼容性检查、可逆兼容垫片、兼容修复队列（agent-aware）、运行诊断、agent 工具接口（dsh_versions_*）、升级历史、手动重启",
   "engines": {
-    "dsh": ">=0.1.0"
+    "dsh": ">=0.2.3-0 <0.4.0-0"
   },
   "contributes": {
     "tools": [
