@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, basename } from 'node:path'
 import {
 	createSnapshot,
+	adoptInstallAsSnapshot,
 	listSnapshots,
 	restoreSnapshot,
 	removeSnapshot,
@@ -165,4 +166,51 @@ test('restoreSnapshot：原子换入，快照外的旧文件不残留（回归�
 	const residue = readdirSync(parent).filter((n) => n.startsWith(prefix + '.staged-') || n.startsWith(prefix + '.replaced-'))
 	assert.deepEqual(residue, [], '不应留下 staged/replaced 残留')
 	cleanup(install, store)
+})
+
+test('adoptInstallAsSnapshot：停服后把 live 安装目录原子移入版本快照（零拷贝）并可恢复', () => {
+	const version = '0.4.0-rc.1'
+	const install = makeInstall(version, { 'lib/bin.js': 'old-bin', 'lib/extra.js': 'old-extra' })
+	const store = snapDir()
+	const r = adoptInstallAsSnapshot({ installDir: install, snapshotsDir: store, version, keep: 5, now: () => 123456789 })
+	assert.equal(r.ok, true, r.error)
+	assert.equal(r.moved, true)
+	assert.equal(r.reused, false)
+	assert.equal(existsSync(install), false, 'live 安装目录应已移入快照')
+	assert.equal(isValidSnapshot(join(store, version), version), true)
+	assert.equal(JSON.parse(readFileSync(join(store, version, 'meta.json'), 'utf8')).at, 123456789)
+	assert.equal(readFileSync(join(store, version, 'lib', 'bin.js'), 'utf8'), 'old-bin')
+	// restoreSnapshot 能以移入的快照恢复回 live 路径
+	const rr = restoreSnapshot({ installDir: install, snapshotsDir: store, version })
+	assert.equal(rr.ok, true, rr.error)
+	assert.equal(JSON.parse(readFileSync(join(install, 'package.json'), 'utf8')).version, version)
+	assert.equal(readFileSync(join(install, 'lib', 'bin.js'), 'utf8'), 'old-bin')
+	cleanup(install, store)
+})
+
+test('adoptInstallAsSnapshot：已有健康快照时复用且不动 live；非法/版本不符时保持原目录', () => {
+	const version = '1.2.3'
+	const install = makeInstall(version, { 'lib/bin.js': 'live-bin' })
+	const store = snapDir()
+	// 预置一个健康快照
+	createSnapshot({ installDir: install, snapshotsDir: store, version, keep: 5 })
+	const r = adoptInstallAsSnapshot({ installDir: install, snapshotsDir: store, version, keep: 5 })
+	assert.equal(r.ok, true)
+	assert.equal(r.reused, true)
+	assert.equal(r.moved, false)
+	assert.equal(existsSync(install), true, '复用快照时 live 目录应保持不动')
+
+	// 版本不符：拒绝移动，原目录原样保留
+	const wrong = makeInstall('9.9.9', { 'lib/bin.js': 'x' })
+	const before = readFileSync(join(wrong, 'package.json'), 'utf8')
+	const rWrong = adoptInstallAsSnapshot({ installDir: wrong, snapshotsDir: store, version: '1.2.4', keep: 5 })
+	assert.equal(rWrong.ok, false)
+	assert.equal(rWrong.moved, false)
+	assert.equal(existsSync(wrong), true)
+	assert.equal(readFileSync(join(wrong, 'package.json'), 'utf8'), before)
+	// 非法版本：拒绝
+	const rBad = adoptInstallAsSnapshot({ installDir: wrong, snapshotsDir: store, version: 'not-a-version', keep: 5 })
+	assert.equal(rBad.ok, false)
+	assert.equal(existsSync(wrong), true)
+	cleanup(install, wrong, store)
 })

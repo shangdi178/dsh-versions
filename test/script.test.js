@@ -13,8 +13,13 @@ const p = {
 	historyFile: 'C:\\Users\\t\\.dsh\\dsh-versions\\history.jsonl',
 	dshDir: 'C:\\Users\\t\\AppData\\Roaming\\npm\\node_modules\\@deepseek-ai\\dsh',
 	rollbackDir: 'C:\\Users\\t\\.dsh\\dsh-versions\\backups\\0.1.1-rc.2-2026-01-01\\dsh-package-backup',
+	backupDir: 'C:\\Users\\t\\.dsh\\dsh-versions\\backups\\0.1.1-rc.2-2026-01-01',
+	snapshotsDir: 'C:\\Users\\t\\.dsh\\dsh-versions\\snapshots',
+	snapshotCliJs: 'C:\\Users\\t\\dsh-versions\\lib\\snapshot-cli.js',
+	snapshotKeep: 5,
 	nodePath: 'C:\\Program Files\\nodejs\\node.exe',
 	npmCliJs: 'C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js',
+	npmPrefix: 'C:\\Users\\t\\AppData\\Roaming\\npm',
 	dshHome: 'C:\\Users\\t\\.dsh',
 	binPath: 'C:\\Users\\t\\AppData\\Roaming\\npm\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js',
 	port: 3080,
@@ -29,8 +34,8 @@ test('升级脚本：npm 安装走 .NET Process（可靠取退出码），regist
 	assert.ok(s.includes('$psi.RedirectStandardError = $true'), '应重定向 stderr 以便区分下载/安装失败')
 	assert.ok(s.includes('ReadToEndAsync'), '应异步读输出，避免管道写满死锁')
 	assert.ok(
-		s.includes("' install -g @deepseek-ai/dsh@0.1.2-alpha.3 --force --registry ' + $reg"),
-		'目标版本与 registry 应拼在同一个参数串中，不能拆行',
+		s.includes("' install -g @deepseek-ai/dsh@0.1.2-alpha.3 --force --prefix \"'"),
+		'目标版本、--force 与隔离暂存 --prefix 应拼在同一个参数串中，不能拆行',
 	)
 	assert.ok(
 		s.includes(`'"${p.npmCliJs}"' + ' install -g`),
@@ -60,6 +65,31 @@ test('端口工具：netstat 只认 LISTENING 行 + 校验 dsh 进程身份（�
 	assert.ok(s.includes('-WorkingDirectory $env:USERPROFILE'), '拉起服务应带工作目录（避免 system32 cwd）')
 	assert.ok(s.includes('-RedirectStandardOutput '), '拉起服务应重定向 stdout 便于诊断')
 	assert.ok(s.includes('-RedirectStandardError '), '拉起服务应重定向 stderr 便于诊断')
+})
+
+test('升级脚本：先隔离暂存下载（旧服务在线），再停服原子切换/零拷贝快照/回滚', () => {
+	const s = buildUpgradeScript(p)
+	assert.ok(s.includes('Install-Staged'), '应使用隔离暂存安装函数')
+	assert.ok(s.includes("$psi.Arguments = '\"C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js\"' + ' install -g"), '暂存安装仍走 .NET Process 直接调用 npm-cli.js')
+	assert.ok(s.includes("--prefix \"' + $stagePrefix + '\" --registry ' + $reg"), 'npm install 必须指向运行时暂存 prefix，而不是 live 安装目录')
+	assert.ok(s.includes('.dsh-upgrade-staging'), '暂存目录应位于 npmPrefix 下的 .dsh-upgrade-staging')
+	assert.ok(!s.includes("' install -g @deepseek-ai/dsh@0.1.2-alpha.3 --force --registry '"), '旧的在 live 目录上直接在线安装必须被移除')
+	const stage = s.indexOf('Install-Staged')
+	const cutover = s.indexOf("SetState 'cutover'")
+	const stop = s.indexOf('$stop = Stop-Listener')
+	const adopt = s.indexOf('snapshot-cli.js')
+	const moveStage = s.indexOf('Move-Dir $stagedPkg $dshDir')
+	assert.ok(stage > 0 && cutover > stage, '必须先下载暂存，后停服切换')
+	assert.ok(stop > cutover && adopt > stop, '必须先停服再迁移旧目录到快照')
+	assert.ok(moveStage > adopt, '快照迁移之后才能移入新版本')
+	assert.ok(s.includes('--install-dir $dshDir'), '快照 CLI 应指向 live 安装目录（停服后原子移入快照）')
+	assert.ok(s.includes('--version \'0.1.1-rc.2\''), '快照 CLI 应带当前版本号')
+	assert.ok(!s.includes('robocopy ' + '"C:\\Users\\t\\.dsh\\dsh-versions\\backups\\0.1.1-rc.2-2026-01-01\\dsh-package-backup" $stage'), '回滚不应再把 653MB 备份复制回暂存')
+	assert.ok(s.includes('Invoke-Rollback') && s.includes('Move-Dir $src $dshDir'), '回滚应把旧目录/快照原子移回原位')
+	assert.ok(s.includes("'[下载失败]'") && s.includes("'[安装失败]'") && s.includes("'[启动失败]'") && s.includes("'[恢复失败]'"), '失败状态仍保留四类可区分标签')
+	const stagingFail = s.indexOf('隔离暂存安装失败，原安装未改动')
+	const phaseStop = s.indexOf("SetState 'cutover'")
+	assert.ok(stagingFail > 0 && stagingFail < phaseStop, '暂存失败时旧服务未停、原安装未改动')
 })
 
 test('重启脚本：无重复语句/多余大括号，使用同一份端口工具与带引号参数', () => {

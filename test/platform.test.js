@@ -53,8 +53,8 @@ test('桌面安装器版本只允许 an exact versioned Windows filename', () =>
 	}
 })
 
-test('路由接入 DSH 路由准入并声明宿主下限（>=0.2.3）', () => {
-	const expectedRange = '>=0.2.3-0 <0.4.0-0'
+test('路由接入 DSH 路由准入并声明宿主下限（>=0.2.3，不设上限避免升级后被对齐回退）', () => {
+	const expectedRange = '>=0.2.3-0'
 	const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 	const manifest = JSON.parse(readFileSync(new URL('../dsh.plugin.json', import.meta.url), 'utf8'))
 	assert.equal(pkg.engines?.dsh, expectedRange, 'package.json engines.dsh 应给 awesome-dsh-plugin 与宿主兼容检查识别')

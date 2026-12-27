@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 (2026-12-27)
+
+升级引擎重构：**隔离暂存安装 + 停服原子切换 + 零拷贝快照/回滚**，并移除宿主版本上限，避免升级后自身被对齐回退。
+
+- **隔离暂存安装**：先在 `npmPrefix\.dsh-upgrade-staging\run-<pid>` 用 `npm install -g --prefix` 下载并解压目标版本，**全程旧服务保持在线**；校验暂存包 `package.json` 版本与 `lib/bin.js` 后才进入切换。npmjs 失败再试 npmmirror；两者都失败只标 `[下载失败]/[安装失败]`，原安装与旧服务不受影响。
+- **停服原子切换（零拷贝）**：不再在请求线程里同步复制 653MB 备份 + 653MB 快照；停服后旧安装目录 `rename` 进版本快照（`snapshot-cli.js adopt`，已有健康快照则复用）或回滚备份，再把暂存包移入原位。停服窗口只覆盖切换+插件对齐+启动。
+- **零拷贝回滚**：启动/切换失败时把快照或回滚备份目录直接移回原位（同卷 rename），不再 robocopy 复制；回滚后可立即拉起旧版本。
+- **新增 `lib/snapshot-cli.js`** + `snapshot.js#adoptInstallAsSnapshot`：把停服的旧安装原子移入版本快照（校验 name/version、写 meta、失败自动还原），与现有快照恢复/保留策略互通。
+- **`engines.dsh` 改为 `>=0.2.3-0`（无上限）**：适配 dsh 0.4.0-rc.1 等新版本，插件对齐不会再因为上限把 dsh-versions 降级到旧的 0.9.1（丢失显式路由准入修复）。
+- 测试：新增暂存切换/零拷贝回滚脚本契约与 `adoptInstallAsSnapshot` 用例。
+
 ## 0.9.2 (2026-12-22)
 
 接入 DSH 路由准入并声明宿主机兼容下限（满足 awesome-dsh-plugin 的 HTTP 路由安全要求，移除条目的路由披露提示）。
